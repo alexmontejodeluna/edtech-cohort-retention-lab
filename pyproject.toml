@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "edtech-cohort-retention-lab"
+version = "1.0.0"
+description = "Laboratorio docente y kit de coordinación de IA (8 h): alerta temprana en Semana 3 con SQL sin fuga temporal, triaje de tutorías con presupuesto limitado y auditoría de sesgo Anexo III (Reglamento UE de IA) sobre 480 expedientes sintéticos."
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Alejandro Montejo de Luna" }]
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=1.26",
+    "pydantic>=2.0",
+    "matplotlib>=3.8",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+retention-lab = "retention_lab.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

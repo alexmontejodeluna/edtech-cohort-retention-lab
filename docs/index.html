@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>¿A quién tutorizar en Semana 3 con 24 plazas? · Laboratorio docente</title>
+<style>
+  :root {
+    --bg:#f8fafc; --card:#ffffff; --ink:#0f172a; --muted:#475569; --line:#cbd5e1;
+    --green:#059669; --green-bg:#ecfdf5; --red:#dc2626; --red-bg:#fef2f2;
+    --amber:#d97706; --amber-bg:#fffbeb; --blue:#2563eb; --blue-bg:#eff6ff;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--ink); line-height:1.45; }
+  header { background:#0f172a; color:#fff; padding:22px 20px; }
+  header h1 { margin:0 0 6px; font-size:1.45rem; }
+  header p { margin:0; color:#cbd5e1; font-size:0.94rem; max-width:980px; }
+  main { max-width:1180px; margin:0 auto; padding:18px 16px 40px; }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:16px; box-shadow:0 1px 2px rgba(15,23,42,.04); }
+  .controls { display:flex; flex-wrap:wrap; gap:14px; align-items:center; justify-content:space-between; }
+  .btn-group { display:flex; flex-wrap:wrap; gap:8px; }
+  button { border:1px solid var(--line); background:#fff; color:var(--ink); padding:8px 13px; border-radius:8px; cursor:pointer; font-weight:600; font-size:0.86rem; transition:.15s; }
+  button:hover { background:#f1f5f9; }
+  button.active { background:var(--blue); color:#fff; border-color:var(--blue); }
+  button.export { background:#0f172a; color:#fff; border-color:#0f172a; }
+  .slider-box { display:flex; align-items:center; gap:10px; font-size:0.9rem; font-weight:600; }
+  input[type=range] { width:160px; accent-color:var(--green); }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(165px,1fr)); gap:12px; margin-top:14px; }
+  .kpi { border:1px solid var(--line); border-radius:10px; padding:12px; background:#f8fafc; }
+  .kpi .lbl { font-size:0.78rem; color:var(--muted); text-transform:uppercase; letter-spacing:.03em; }
+  .kpi .val { font-size:1.35rem; font-weight:800; margin-top:2px; }
+  .kpi .sub { font-size:0.78rem; color:var(--muted); margin-top:2px; }
+  .badge { display:inline-block; padding:3px 9px; border-radius:999px; font-size:0.76rem; font-weight:700; }
+  .pass { background:var(--green-bg); color:var(--green); border:1px solid #a7f3d0; }
+  .fail { background:var(--red-bg); color:var(--red); border:1px solid #fecaca; }
+  .rev { background:var(--amber-bg); color:var(--amber); border:1px solid #fde68a; }
+  .info { background:var(--blue-bg); color:var(--blue); border:1px solid #bfdbfe; }
+  .bars { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; margin-top:10px; }
+  .bar-row { background:#f8fafc; border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  .bar-track { height:10px; background:#e2e8f0; border-radius:999px; overflow:hidden; margin:6px 0 4px; }
+  .bar-fill { height:100%; border-radius:999px; transition:width .25s; }
+  .table-wrap { overflow-x:auto; max-height:430px; overflow-y:auto; border:1px solid var(--line); border-radius:10px; }
+  table { width:100%; border-collapse:collapse; font-size:0.83rem; }
+  th, td { padding:8px 9px; border-bottom:1px solid #e2e8f0; text-align:left; white-space:nowrap; }
+  th { position:sticky; top:0; background:#f1f5f9; font-weight:700; z-index:1; }
+  tr.selected { background:#ecfdf5; }
+  select { padding:4px 6px; border-radius:6px; border:1px solid var(--line); font-size:0.8rem; }
+  .note { font-size:0.82rem; color:var(--muted); margin-top:8px; }
+  footer { text-align:center; font-size:0.8rem; color:var(--muted); margin-top:24px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>¿A quién tutorizar en Semana 3 con presupuesto limitado?</h1>
+  <p>Simulador offline de coordinación académica (120 expedientes 100 % sintéticos, seed=2026, cero datos reales). Compara tres políticas de asignación, audita la brecha de falsos positivos del <strong>Anexo III (Reglamento UE de IA)</strong> y aplica criterio humano (HITL) antes de exportar el CSV de tutorías.</p>
+</header>
+<main>
+  <section class="panel">
+    <div class="controls">
+      <div class="btn-group" id="policyBtns">
+        <button data-p="naive_attendance_rule">Regla ciega (asistencia &lt; 65 %)</button>
+        <button data-p="highest_risk_ml">ML mayor riesgo (sin uplift)</button>
+        <button data-p="uplift_aware_hitl_triage" class="active">Triaje recuperable + HITL (S3)</button>
+      </div>
+      <div class="slider-box">
+        <label for="budgetRange">Plazas docentes: <span id="budgetVal">24</span> (<span id="hoursVal">10,0</span> h)</label>
+        <input id="budgetRange" type="range" min="10" max="50" step="1" value="24">
+      </div>
+      <button class="export" id="exportBtn">Descargar CSV de triaje</button>
+    </div>
+    <div class="kpis" id="kpiGrid"></div>
+    <p class="note" id="policyNote"></p>
+  </section>
+
+  <section class="panel">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+      <strong>Auditoría de equidad por modalidad (Anexo III · Umbral ΔFPR ≤ 10,0 pp + HITL)</strong>
+      <span id="gateBadge" class="badge rev"></span>
+    </div>
+    <div class="bars" id="modBars"></div>
+    <p class="note">Nota docente: en el triaje S3, los falsos positivos sobre <em>trabajadores asíncronos</em> (baja asistencia en directo pero alto vídeo/labs) son <strong id="asyncTrapFp">0/10</strong>. Una brecha ΔFPR ligeramente superior a 10 pp en cohortes pequeñas (n≈27/subgrupo) dispara <code>REVIEW_REQUIRED</code> para revisión humana en lugar de automatizar la alerta.</p>
+  </section>
+
+  <section class="panel">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+      <strong>Cola de decisión humana (HITL) — Cohorte sintética n = 120</strong>
+      <span class="note" style="margin:0;">Cambia cualquier acción manualmente para ver el impacto real en plazas y equidad.</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th><th>Modalidad</th><th>Asist. directo</th><th>Asíncrono</th>
+            <th>Labs S1-S3</th><th>Quiz S1-S3</th><th>Zero S2-S3</th>
+            <th>p(aband.)</th><th>Lift S3</th><th>Decisión HITL</th>
+          </tr>
+        </thead>
+        <tbody id="stuBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer>
+    Datos 100 % sintéticos (seed=2026) con fines docentes y de coordinación académica · Cifras económicas ilustrativas (€1.800 matrícula / €35 tutoría 25 min) · MIT © 2026 Alejandro Montejo de Luna ·
+    <a href="https://github.com/alexmontejodeluna/edtech-cohort-retention-lab">Código en GitHub</a>
+  </footer>
+</main>
+
+<script id="payload" type="application/json">{"summary":{"seed":2026,"n_holdout":120,"holdout_dropouts":40,"default_budget":24,"tuition_eur":1800,"slot_cost_eur":35,"max_fpr_gap":0.1},"students":[{"id":"ALU-0361","mod":"presencial","code":1,"arch":"persuadable_mid_risk","live":0.5617,"async":0.3803,"comb":0.5617,"labs":0.6667,"delay":3.9367,"ltrend":2.0,"quiz":7.2667,"zero23":0,"w6":4.84,"drop":0,"p":0.7326,"tau":0.6037,"tw3":0.5627,"tw6":0.216},{"id":"ALU-0362","mod":"online_vespertino","code":0,"arch":"persuadable_mid_risk","live":0.34,"async":0.4397,"comb":0.4397,"labs":1.0,"delay":2.5333,"ltrend":3.0,"quiz":5.7833,"zero23":0,"w6":2.8,"drop":1,"p":0.8762,"tau":0.7234,"tw3":0.5658,"tw6":0.15},{"id":"ALU-0363","mod":"hibrido","code":1,"arch":"engaged","live":0.833,"async":0.6913,"comb":0.833,"labs":1.0,"delay":0.8967,"ltrend":-1.0,"quiz":8.5367,"zero23":0,"w6":9.66,"drop":0,"p":0.0821,"tau":0.0496,"tw3":0.0125,"tw6":0.0035},{"id":"ALU-0364","mod":"presencial","code":1,"arch":"already_withdrawn_high_risk","live":0.1317,"async":0.0447,"comb":0.142,"labs":0.3333,"delay":5.9533,"ltrend":-4.0,"quiz":3.2233,"zero23":1,"w6":3.58,"drop":1,"p":0.9337,"tau":0.0018,"tw3":0.0962,"tw6":0.0241},{"id":"ALU-0365","mod":"hibrido","code":1,"arch":"engaged","live":0.7327,"async":0.71,"comb":0.752,"labs":1.0,"delay":0.9333,"ltrend":-4.0,"quiz":8.02,"zero23":0,"w6":8.7,"drop":0,"p":0.0916,"tau":0.0657,"tw3":0.0294,"tw6":0.0004},{"id":"ALU-0366","mod":"hibrido","code":1,"arch":"engaged","live":0.7537,"async":0.6873,"comb":0.7553,"labs":0.6667,"delay":2.1033,"ltrend":-3.0,"quiz":8.2133,"zero23":0,"w6":8.52,"drop":0,"p":0.1168,"tau":0.1014,"tw3":0.0223,"tw6":0.0063},{"id":"ALU-0367","mod":"presencial","code":1,"arch":"persuadable_mid_risk","live":0.5477,"async":0.386,"comb":0.5477,"labs":1.0,"delay":3.3333,"ltrend":-3.0,"quiz":6.3767,"zero23":0,"w6":6.64,"drop":0,"p":0.7239,"tau":0.5755,"tw3":0.5435,"tw6":0.2087},{"id":"ALU-0368","mod":"hibrido","code":0,"arch":"engaged","live":0.851,"async":0.77,"comb":0.8523,"labs":1.0,"delay":0.5967,"ltrend":0.0,"quiz":7.5567,"zero23":0,"w6":8.21,"drop":0,"p":0.1046,"tau":0.0525,"tw3":0.0057,"tw6":0.0079},{"id":"ALU-0369","mod":"online_vespertino","code":1,"arch":"persuadable_mid_risk","live":0.317,"async":0.3653,"comb":0.3687,"labs":1.0,"delay":1.8867,"ltrend":-4.0,"quiz":6.68,"zero23":0,"w6":5.04,"drop":1,"p":0.7132,"tau":0.5746,"tw3":0.531,"tw6":0.1688},{"id":"ALU-0370","mod":"hibrido","code":1,"arch":"engaged","live":0.8423,"async":0.844,"comb":0.894,"labs":1.0,"delay":0.3533,"ltrend":-4.0,"quiz":7.98,"zero23":0,"w6":8.25,"drop":0,"p":0.0557,"tau":0.0057,"tw3":0.0245,"tw6":0.0037},{"id":"ALU-0371","mod":"presencial","code":0,"arch":"engaged","live":0.83,"async":0.7467,"comb":0.8547,"labs":1.0,"delay":0.1433,"ltrend":0.0,"quiz":7.47,"zero23":0,"w6":8.26,"drop":0,"p":0.0422,"tau":0.0322,"tw3":0.0146,"tw6":0.0115},{"id":"ALU-0372","mod":"online_vespertino","code":1,"arch":"engaged","live":0.7303,"async":0.7683,"comb":0.8043,"labs":0.3333,"delay":3.3833,"ltrend":1.0,"quiz":8.0233,"zero23":0,"w6":9.31,"drop":0,"p":0.1602,"tau":0.1462,"tw3":0.018,"tw6":0.0059},{"id":"ALU-0373","mod":"presencial","code":1,"arch":"already_withdrawn_high_risk","live":0.252,"async":0.0727,"comb":0.252,"labs":0.3333,"delay":5.49,"ltrend":-2.0,"quiz":3.81,"zero23":1,"w6":1.75,"drop":1,"p":0.8315,"tau":0.0,"tw3":0.0769,"tw6":0.0275},{"id":"ALU-0374","mod":"online_vespertino","code":1,"arch":"engaged","live":0.6913,"async":0.7603,"comb":0.7603,"labs":1.0,"delay":0.7333,"ltrend":-2.0,"quiz":8.2033,"zero23":0,"w6":7.45,"drop":0,"p":0.0716,"tau":0.0638,"tw3":0.0358,"tw6":0.0104},{"id":"ALU-0375","mod":"hibrido","code":0,"arch":"engaged","live":0.836,"async":0.7937,"comb":0.8623,"labs":1.0,"delay":0.2667,"ltrend":-3.0,"quiz":7.4733,"zero23":0,"w6":6.96,"drop":0,"p":0.0615,"tau":0.0193,"tw3":0.0238,"tw6":0.0054},{"id":"ALU-0376","mod":"presencial","code":0,"arch":"persuadable_mid_risk","live":0.6783,"async":0.4473,"comb":0.6783,"labs":1.0,"delay":3.4967,"ltrend":0.0,"quiz":5.9933,"zero23":0,"w6":2.89,"drop":0,"p":0.4087,"tau":0.4651,"tw3":0.6124,"tw6":0.1853},{"id":"ALU-0377","mod":"presencial","code":1,"arch":"engaged","live":0.8867,"async":0.665,"comb":0.8867,"labs":1.0,"delay":0.3633,"ltrend":0.0,"quiz":7.7733,"zero23":0,"w6":8.33,"drop":0,"p":0.053,"tau":0.0301,"tw3":0.037,"tw6":0.0094},{"id":"ALU-0378","mod":"hibrido","code":1,"arch":"engaged","live":0.8637,"async":0.7447,"comb":0.8637,"labs":1.0,"delay":0.3033,"ltrend":-2.0,"quiz":8.6467,"zero23":0,"w6":8.98,"drop":0,"p":0.0329,"tau":0.0178,"tw3":0.0052,"tw6":0.0124},{"id":"ALU-0379","mod":"online_vespertino","code":0,"arch":"engaged","live":0.6847,"async":0.82,"comb":0.82,"labs":1.0,"delay":0.1133,"ltrend":-1.0,"quiz":7.2267,"zero23":0,"w6":8.8,"drop":0,"p":0.0905,"tau":0.0441,"tw3":0.0261,"tw6":0.0088},{"id":"ALU-0380","mod":"presencial","code":0,"arch":"engaged","live":0.8717,"async":0.816,"comb":0.903,"labs":1.0,"delay":0.5167,"ltrend":0.0,"quiz":7.5933,"zero23":0,"w6":7.36,"drop":0,"p":0.0415,"tau":0.029,"tw3":0.0007,"tw6":0.0037},{"id":"ALU-0381","mod":"presencial","code":1,"arch":"persuadable_mid_risk","live":0.6687,"async":0.3787,"comb":0.6687,"labs":0.3333,"delay":4.5667,"ltrend":0.0,"quiz":6.4733,"zero23":0,"w6":4.24,"drop":1,"p":0.7412,"tau":0.521,"tw3":0.6445,"tw6":0.2276},{"id":"ALU-0382","mod":"presencial","code":1,"arch":"engaged","live":0.873,"async":0.7427,"comb":0.873,"labs":0.6667,"delay":1.75,"ltrend":3.0,"quiz":8.43,"zero23":0,"w6":8.67,"drop":0,"p":0.1021,"tau":0.0637,"tw3":0.0355,"tw6":0.0031},{"id":"ALU-0383","mod":"online_vespertino","code":0,"arch":"async_working_adult_trap","live":0.296,"async":0.875,"comb":0.875,"labs":1.0,"delay":0.4,"ltrend":0.0,"quiz":7.8667,"zero23":0,"w6":8.03,"drop":0,"p":0.0508,"tau":0.0323,"tw3":0.0381,"tw6":0.0098},{"id":"ALU-0384","mod":"hibrido","code":0,"arch":"persuadable_mid_risk","live":0.4983,"async":0.4943,"comb":0.539,"labs":0.6667,"delay":3.6933,"ltrend":-2.0,"quiz":6.4233,"zero23":0,"w6":5.86,"drop":0,"p":0.6754,"tau":0.5756,"tw3":0.5958,"tw6":0.2161},{"id":"ALU-0385","mod":"online_vespertino","code":0,"arch":"async_working_adult_trap","live":0.338,"async":0.8543,"comb":0.8543,"labs":1.0,"delay":0.0933,"ltrend":-3.0,"quiz":6.71,"zero23":0,"w6":7.97,"drop":0,"p":0.06,"tau":0.0201,"tw3":0.0219,"tw6":0.0148},{"id":"ALU-0386","mod":"presencial","code":1,"arch":"already_withdrawn_high_risk","live":0.185,"async":0.188,"comb":0.203,"labs":0.3333,"delay":5.72,"ltrend":-2.0,"quiz":3.8967,"zero23":1,"w6":3.0,"drop":1,"p":0.8904,"tau":0.0052,"tw3":0.0924,"tw6":0.0227},{"id":"ALU-0387","mod":"online_vespertino","code":0,"arch":"engaged","live":0.6507,"async":0.7997,"comb":0.7997,"labs":1.0,"delay":0.9333,"ltrend":-1.0,"quiz":7.85,"zero23":0,"w6":6.1,"drop":0,"p":0.0877,"tau":0.0694,"tw3":0.0131,"tw6":0.0051},{"id":"ALU-0388","mod":"online_vespertino","code":1,"arch":"persuadable_mid_risk","live":0.4483,"async":0.4497,"comb":0.459,"labs":0.6667,"delay":3.4867,"ltrend":0.0,"quiz":6.38,"zero23":0,"w6":4.78,"drop":0,"p":0.7931,"tau":0.6716,"tw3":0.5797,"tw6":0.2383},{"id":"ALU-0389","mod":"online_vespertino","code":0,"arch":"already_withdrawn_high_risk","live":0.2483,"async":0.0747,"comb":0.2483,"labs":0.3333,"delay":6.0933,"ltrend":-3.0,"quiz":2.4133,"zero23":1,"w6":2.92,"drop":1,"p":0.8982,"tau":0.0,"tw3":0.0958,"tw6":0.0313},{"id":"ALU-0390","mod":"online_vespertino","code":1,"arch":"async_working_adult_trap","live":0.3163,"async":0.8747,"comb":0.8747,"labs":1.0,"delay":0.6667,"ltrend":-1.0,"quiz":8.51,"zero23":0,"w6":8.31,"drop":0,"p":0.0339,"tau":0.0269,"tw3":0.0387,"tw6":0.0295},{"id":"ALU-0391","mod":"online_vespertino","code":0,"arch":"persuadable_mid_risk","live":0.3603,"async":0.5473,"comb":0.5473,"labs":1.0,"delay":2.62,"ltrend":-1.0,"quiz":4.8033,"zero23":0,"w6":2.85,"drop":0,"p":0.7009,"tau":0.586,"tw3":0.5818,"tw6":0.2104},{"id":"ALU-0392","mod":"online_vespertino","code":0,"arch":"engaged","live":0.7647,"async":0.7517,"comb":0.826,"labs":1.0,"delay":0.3067,"ltrend":2.0,"quiz":7.7567,"zero23":0,"w6":8.66,"drop":0,"p":0.065,"tau":0.0518,"tw3":0.0158,"tw6":0.0086},{"id":"ALU-0393","mod":"hibrido","code":1,"arch":"engaged","live":0.7383,"async":0.7853,"comb":0.7987,"labs":1.0,"delay":0.53,"ltrend":1.0,"quiz":8.3333,"zero23":0,"w6":8.19,"drop":0,"p":0.0586,"tau":0.0548,"tw3":0.0148,"tw6":0.0076},{"id":"ALU-0394","mod":"presencial","code":1,"arch":"engaged","live":0.8433,"async":0.6197,"comb":0.8433,"labs":1.0,"delay":0.1467,"ltrend":-2.0,"quiz":8.44,"zero23":0,"w6":6.96,"drop":0,"p":0.0726,"tau":0.0239,"tw3":0.0372,"tw6":0.0143},{"id":"ALU-0395","mod":"online_vespertino","code":0,"arch":"persuadable_mid_risk","live":0.4107,"async":0.57,"comb":0.5847,"labs":1.0,"delay":2.01,"ltrend":0.0,"quiz":4.67,"zero23":0,"w6":3.67,"drop":1,"p":0.6423,"tau":0.5106,"tw3":0.6106,"tw6":0.2088},{"id":"ALU-0396","mod":"presencial","code":1,"arch":"already_withdrawn_high_risk","live":0.211,"async":0.2107,"comb":0.2383,"labs":0.0,"delay":7.0,"ltrend":-3.0,"quiz":2.4,"zero23":1,"w6":2.41,"drop":1,"p":0.8733,"tau":0.0058,"tw3":0.1155,"tw6":0.0311},{"id":"ALU-0397","mod":"presencial","code":0,"arch":"persuadable_mid_risk","live":0.5393,"async":0.469,"comb":0.5393,"labs":1.0,"delay":2.88,"ltrend":-3.0,"quiz":5.9,"zero23":0,"w6":4.31,"drop":1,"p":0.6652,"tau":0.5481,"tw3":0.6119,"tw6":0.17},{"id":"ALU-0398","mod":"online_vespertino","code":0,"arch":"async_working_adult_trap","live":0.338,"async":0.8897,"comb":0.8897,"labs":1.0,"delay":0.09,"ltrend":2.0,"quiz":7.1933,"zero23":0,"w6":8.24,"drop":0,"p":0.1257,"tau":0.0434,"tw3":0.0182,"tw6":0.0061},{"id":"ALU-0399","mod":"hibrido","code":0,"arch":"engaged","live":0.7903,"async":0.7527,"comb":0.7937,"labs":1.0,"delay":0.4633,"ltrend":1.0,"quiz":8.02,"zero23":0,"w6":7.49,"drop":0,"p":0.0894,"tau":0.0638,"tw3":0.0008,"tw6":0.0096},{"id":"ALU-0400","mod":"online_vespertino","code":0,"arch":"persuadable_mid_risk","live":0.3643,"async":0.5313,"comb":0.5687,"labs":0.6667,"delay":3.71,"ltrend":-1.0,"quiz":6.4033,"zero23":0,"w6":4.35,"drop":1,"p":0.6507,"tau":0.5611,"tw3":0.5403,"tw6":0.1775},{"id":"ALU-0401","mod":"online_vespertino","code":1,"arch":"already_withdrawn_high_risk","live":0.15,"async":0.2097,"comb":0.2397,"labs":0.0,"delay":7.0,"ltrend":-3.0,"quiz":4.69,"zero23":1,"w6":2.03,"drop":1,"p":0.8584,"tau":0.0,"tw3":0.0947,"tw6":0.0308},{"id":"ALU-0402","mod":"presencial","code":1,"arch":"persuadable_mid_risk","live":0.5863,"async":0.509,"comb":0.612,"labs":1.0,"delay":2.9933,"ltrend":-3.0,"quiz":7.9267,"zero23":0,"w6":3.77,"drop":1,"p":0.334,"tau":0.3701,"tw3":0.6541,"tw6":0.2357},{"id":"ALU-0403","mod":"hibrido","code":0,"arch":"engaged","live":0.848,"async":0.7353,"comb":0.848,"labs":1.0,"delay":0.68,"ltrend":2.0,"quiz":6.35,"zero23":0,"w6":7.49,"drop":0,"p":0.1611,"tau":0.088,"tw3":0.0174,"tw6":0.0015},{"id":"ALU-0404","mod":"hibrido","code":1,"arch":"engaged","live":0.7217,"async":0.6807,"comb":0.7727,"labs":1.0,"delay":0.2,"ltrend":-3.0,"quiz":9.2733,"zero23":0,"w6":9.34,"drop":0,"p":0.0437,"tau":0.0266,"tw3":0.0244,"tw6":0.0134},{"id":"ALU-0405","mod":"online_vespertino","code":1,"arch":"persuadable_mid_risk","live":0.3873,"async":0.5643,"comb":0.5643,"labs":1.0,"delay":2.35,"ltrend":1.0,"quiz":7.68,"zero23":0,"w6":4.78,"drop":0,"p":0.3892,"tau":0.4125,"tw3":0.5007,"tw6":0.2287},{"id":"ALU-0406","mod":"hibrido","code":1,"arch":"already_withdrawn_high_risk","live":0.2273,"async":0.2107,"comb":0.2347,"labs":0.3333,"delay":5.86,"ltrend":-3.0,"quiz":2.4467,"zero23":1,"w6":2.15,"drop":1,"p":0.8367,"tau":0.0,"tw3":0.0609,"tw6":0.0391},{"id":"ALU-0407","mod":"hibrido","code":1,"arch":"persuadable_mid_risk","live":0.516,"async":0.481,"comb":0.5163,"labs":1.0,"delay":2.77,"ltrend":1.0,"quiz":6.6433,"zero23":0,"w6":3.35,"drop":1,"p":0.8085,"tau":0.6228,"tw3":0.5489,"tw6":0.1707},{"id":"ALU-0408","mod":"presencial","code":1,"arch":"engaged","live":0.8083,"async":0.7743,"comb":0.8377,"labs":1.0,"delay":0.2667,"ltrend":1.0,"quiz":8.31,"zero23":0,"w6":8.73,"drop":0,"p":0.0438,"tau":0.0366,"tw3":0.0354,"tw6":0.0019},{"id":"ALU-0409","mod":"presencial","code":1,"arch":"engaged","live":0.8713,"async":0.8773,"comb":0.905,"labs":1.0,"delay":0.3,"ltrend":-3.0,"quiz":8.4467,"zero23":0,"w6":7.61,"drop":0,"p":0.0344,"tau":0.0074,"tw3":0.0212,"tw6":0.009},{"id":"ALU-0410","mod":"online_vespertino","code":0,"arch":"persuadable_mid_risk","live":0.5037,"async":0.3833,"comb":0.5117,"labs":0.6667,"delay":3.66,"ltrend":0.0,"quiz":5.9233,"zero23":0,"w6":2.46,"drop":1,"p":0.7834,"tau":0.6535,"tw3":0.5813,"tw6":0.1472},{"id":"ALU-0411","mod":"hibrido","code":1,"arch":"engaged","live":0.7567,"async":0.806,"comb":0.8263,"labs":0.6667,"delay":1.9367,"ltrend":-8.0,"quiz":7.9967,"zero23":0,"w6":9.29,"drop":0,"p":0.104,"tau":0.0081,"tw3":0.0101,"tw6":0.0157},{"id":"ALU-0412","mod":"online_vespertino","code":1,"arch":"engaged","live":0.7097,"async":0.7037,"comb":0.743,"labs":1.0,"delay":0.0567,"ltrend":0.0,"quiz":8.5867,"zero23":0,"w6":8.34,"drop":0,"p":0.1565,"tau":0.0666,"tw3":0.01,"tw6":0.0127},{"id":"ALU-0413","mod":"online_vespertino","code":0,"arch":"engaged","live":0.677,"async":0.69,"comb":0.7273,"labs":1.0,"delay":0.14,"ltrend":-4.0,"quiz":6.9133,"zero23":0,"w6":6.76,"drop":0,"p":0.13,"tau":0.0602,"tw3":0.0231,"tw6":0.0123},{"id":"ALU-0414","mod":"presencial","code":0,"arch":"engaged","live":0.919,"async":0.7323,"comb":0.919,"labs":0.6667,"delay":1.7167,"ltrend":5.0,"quiz":8.25,"zero23":0,"w6":6.39,"drop":0,"p":0.0807,"tau":0.053,"tw3":0.0396,"tw6":0.0011},{"id":"ALU-0415","mod":"presencial","code":1,"arch":"engaged","live":0.8507,"async":0.656,"comb":0.8507,"labs":1.0,"delay":0.4733,"ltrend":0.0,"quiz":8.43,"zero23":0,"w6":9.17,"drop":0,"p":0.0616,"tau":0.037,"tw3":0.0393,"tw6":0.0102},{"id":"ALU-0416","mod":"online_vespertino","code":0,"arch":"async_working_adult_trap","live":0.3253,"async":0.8523,"comb":0.8523,"labs":1.0,"delay":0.2667,"ltrend":0.0,"quiz":7.5067,"zero23":0,"w6":8.21,"drop":0,"p":0.1026,"tau":0.0439,"tw3":0.0422,"tw6":0.0002},{"id":"ALU-0417","mod":"hibrido","code":0,"arch":"persuadable_mid_risk","live":0.5257,"async":0.4423,"comb":0.6037,"labs":1.0,"delay":2.53,"ltrend":-2.0,"quiz":5.7833,"zero23":0,"w6":3.24,"drop":1,"p":0.5593,"tau":0.4619,"tw3":0.5755,"tw6":0.2005},{"id":"ALU-0418","mod":"presencial","code":1,"arch":"engaged","live":0.9197,"async":0.8257,"comb":0.921,"labs":1.0,"delay":0.4067,"ltrend":2.0,"quiz":7.26,"zero23":0,"w6":8.45,"drop":0,"p":0.1015,"tau":0.0403,"tw3":0.0024,"tw6":0.0192},{"id":"ALU-0419","mod":"hibrido","code":0,"arch":"engaged","live":0.7817,"async":0.7967,"comb":0.8363,"labs":1.0,"delay":0.3433,"ltrend":2.0,"quiz":7.51,"zero23":0,"w6":6.96,"drop":0,"p":0.159,"tau":0.0656,"tw3":0.0249,"tw6":0.019},{"id":"ALU-0420","mod":"online_vespertino","code":0,"arch":"engaged","live":0.6703,"async":0.689,"comb":0.7083,"labs":1.0,"delay":0.5767,"ltrend":2.0,"quiz":7.37,"zero23":0,"w6":7.07,"drop":1,"p":0.1822,"tau":0.1358,"tw3":0.0297,"tw6":0.0158},{"id":"ALU-0421","mod":"online_vespertino","code":1,"arch":"persuadable_mid_risk","live":0.3723,"async":0.4533,"comb":0.478,"labs":0.6667,"delay":3.4,"ltrend":-3.0,"quiz":7.08,"zero23":0,"w6":4.48,"drop":1,"p":0.7038,"tau":0.575,"tw3":0.6289,"tw6":0.2328},{"id":"ALU-0422","mod":"online_vespertino","code":0,"arch":"engaged","live":0.604,"async":0.7067,"comb":0.758,"labs":1.0,"delay":0.1467,"ltrend":-2.0,"quiz":8.0067,"zero23":0,"w6":7.62,"drop":0,"p":0.0665,"tau":0.0471,"tw3":0.011,"tw6":0.0192},{"id":"ALU-0423","mod":"presencial","code":0,"arch":"engaged","live":0.8723,"async":0.8737,"comb":0.897,"labs":1.0,"delay":0.3067,"ltrend":-1.0,"quiz":8.5433,"zero23":0,"w6":7.39,"drop":0,"p":0.0428,"tau":0.0185,"tw3":0.0372,"tw6":0.0045},{"id":"ALU-0424","mod":"presencial","code":0,"arch":"engaged","live":0.9337,"async":0.8697,"comb":0.9767,"labs":1.0,"delay":0.44,"ltrend":2.0,"quiz":7.8567,"zero23":0,"w6":6.87,"drop":0,"p":0.0421,"tau":0.021,"tw3":0.0209,"tw6":0.0054},{"id":"ALU-0425","mod":"hibrido","code":0,"arch":"persuadable_mid_risk","live":0.429,"async":0.446,"comb":0.499,"labs":1.0,"delay":2.7533,"ltrend":-3.0,"quiz":5.4667,"zero23":0,"w6":4.6,"drop":1,"p":0.6466,"tau":0.5775,"tw3":0.5882,"tw6":0.1631},{"id":"ALU-0426","mod":"presencial","code":1,"arch":"persuadable_mid_risk","live":0.5743,"async":0.4507,"comb":0.5743,"labs":0.6667,"delay":4.08,"ltrend":-2.0,"quiz":7.35,"zero23":0,"w6":3.92,"drop":1,"p":0.5844,"tau":0.5345,"tw3":0.564,"tw6":0.1726},{"id":"ALU-0427","mod":"presencial","code":0,"arch":"persuadable_mid_risk","live":0.657,"async":0.3963,"comb":0.657,"labs":0.6667,"delay":3.6533,"ltrend":-1.0,"quiz":6.2833,"zero23":0,"w6":3.66,"drop":1,"p":0.6053,"tau":0.4669,"tw3":0.6776,"tw6":0.1837},{"id":"ALU-0428","mod":"hibrido","code":0,"arch":"already_withdrawn_high_risk","live":0.1907,"async":0.1787,"comb":0.2097,"labs":0.3333,"delay":6.61,"ltrend":-3.0,"quiz":1.81,"zero23":1,"w6":2.18,"drop":1,"p":0.9351,"tau":0.0235,"tw3":0.0967,"tw6":0.0323},{"id":"ALU-0429","mod":"hibrido","code":0,"arch":"engaged","live":0.6693,"async":0.7867,"comb":0.7867,"labs":1.0,"delay":0.34,"ltrend":1.0,"quiz":7.7733,"zero23":0,"w6":7.73,"drop":0,"p":0.1465,"tau":0.0737,"tw3":0.0113,"tw6":0.0122},{"id":"ALU-0430","mod":"presencial","code":0,"arch":"persuadable_mid_risk","live":0.5757,"async":0.549,"comb":0.5863,"labs":0.6667,"delay":3.6933,"ltrend":-2.0,"quiz":6.1233,"zero23":0,"w6":4.57,"drop":1,"p":0.5687,"tau":0.525,"tw3":0.678,"tw6":0.1994},{"id":"ALU-0431","mod":"online_vespertino","code":0,"arch":"persuadable_mid_risk","live":0.528,"async":0.401,"comb":0.533,"labs":0.6667,"delay":4.0767,"ltrend":-4.0,"quiz":5.4733,"zero23":0,"w6":3.82,"drop":0,"p":0.5742,"tau":0.5832,"tw3":0.5685,"tw6":0.151},{"id":"ALU-0432","mod":"hibrido","code":0,"arch":"engaged","live":0.7017,"async":0.777,"comb":0.8093,"labs":1.0,"delay":0.19,"ltrend":2.0,"quiz":7.4133,"zero23":0,"w6":7.57,"drop":0,"p":0.0795,"tau":0.0596,"tw3":0.0051,"tw6":0.0026},{"id":"ALU-0433","mod":"online_vespertino","code":0,"arch":"engaged","live":0.711,"async":0.694,"comb":0.7313,"labs":1.0,"delay":0.3967,"ltrend":-2.0,"quiz":8.17,"zero23":0,"w6":8.09,"drop":0,"p":0.1595,"tau":0.0768,"tw3":0.0016,"tw6":0.0187},{"id":"ALU-0434","mod":"presencial","code":0,"arch":"engaged","live":0.8267,"async":0.8113,"comb":0.8337,"labs":1.0,"delay":0.3533,"ltrend":-2.0,"quiz":7.4367,"zero23":0,"w6":9.71,"drop":0,"p":0.042,"tau":0.0319,"tw3":0.0094,"tw6":0.0145},{"id":"ALU-0435","mod":"hibrido","code":1,"arch":"already_withdrawn_high_risk","live":0.225,"async":0.0643,"comb":0.225,"labs":0.0,"delay":7.0,"ltrend":-3.0,"quiz":2.9667,"zero23":1,"w6":2.2,"drop":1,"p":0.8886,"tau":0.011,"tw3":0.0616,"tw6":0.0495},{"id":"ALU-0436","mod":"presencial","code":1,"arch":"engaged","live":0.9253,"async":0.6613,"comb":0.9253,"labs":1.0,"delay":0.18,"ltrend":1.0,"quiz":8.85,"zero23":0,"w6":10.0,"drop":0,"p":0.052,"tau":0.0191,"tw3":0.0066,"tw6":0.0163},{"id":"ALU-0437","mod":"hibrido","code":1,"arch":"persuadable_mid_risk","live":0.423,"async":0.4153,"comb":0.4573,"labs":0.3333,"delay":4.6067,"ltrend":0.0,"quiz":6.2933,"zero23":0,"w6":3.07,"drop":1,"p":0.8593,"tau":0.7207,"tw3":0.6606,"tw6":0.2296},{"id":"ALU-0438","mod":"online_vespertino","code":1,"arch":"async_working_adult_trap","live":0.3063,"async":0.8463,"comb":0.8463,"labs":1.0,"delay":0.51,"ltrend":-1.0,"quiz":8.3867,"zero23":0,"w6":10.0,"drop":0,"p":0.0505,"tau":0.0332,"tw3":0.0129,"tw6":0.0116},{"id":"ALU-0439","mod":"online_vespertino","code":1,"arch":"engaged","live":0.7093,"async":0.7473,"comb":0.7697,"labs":1.0,"delay":0.35,"ltrend":1.0,"quiz":8.3367,"zero23":0,"w6":9.2,"drop":0,"p":0.115,"tau":0.0687,"tw3":0.0305,"tw6":0.0189},{"id":"ALU-0440","mod":"online_vespertino","code":0,"arch":"persuadable_mid_risk","live":0.381,"async":0.462,"comb":0.462,"labs":0.6667,"delay":3.26,"ltrend":-3.0,"quiz":5.4867,"zero23":0,"w6":4.71,"drop":1,"p":0.7822,"tau":0.6135,"tw3":0.6122,"tw6":0.1902},{"id":"ALU-0441","mod":"hibrido","code":0,"arch":"engaged","live":0.8077,"async":0.6637,"comb":0.8077,"labs":1.0,"delay":0.5067,"ltrend":-2.0,"quiz":6.82,"zero23":0,"w6":9.8,"drop":0,"p":0.1055,"tau":0.0595,"tw3":0.0207,"tw6":0.0089},{"id":"ALU-0442","mod":"online_vespertino","code":1,"arch":"persuadable_mid_risk","live":0.4413,"async":0.3973,"comb":0.5063,"labs":0.6667,"delay":3.9267,"ltrend":-5.0,"quiz":6.3567,"zero23":0,"w6":3.82,"drop":1,"p":0.6138,"tau":0.5589,"tw3":0.5236,"tw6":0.1844},{"id":"ALU-0443","mod":"presencial","code":0,"arch":"already_withdrawn_high_risk","live":0.231,"async":0.2227,"comb":0.2593,"labs":0.0,"delay":7.0,"ltrend":-3.0,"quiz":3.8367,"zero23":1,"w6":1.33,"drop":1,"p":0.8805,"tau":0.0,"tw3":0.1211,"tw6":0.0404},{"id":"ALU-0444","mod":"presencial","code":1,"arch":"engaged","live":0.895,"async":0.8737,"comb":0.9257,"labs":1.0,"delay":0.8267,"ltrend":0.0,"quiz":8.0133,"zero23":0,"w6":9.35,"drop":0,"p":0.0747,"tau":0.0326,"tw3":0.0257,"tw6":0.0055},{"id":"ALU-0445","mod":"hibrido","code":1,"arch":"engaged","live":0.6853,"async":0.7833,"comb":0.7833,"labs":1.0,"delay":0.1967,"ltrend":-3.0,"quiz":7.1667,"zero23":0,"w6":8.67,"drop":0,"p":0.0714,"tau":0.0413,"tw3":0.0161,"tw6":0.0177},{"id":"ALU-0446","mod":"hibrido","code":1,"arch":"already_withdrawn_high_risk","live":0.2023,"async":0.1953,"comb":0.2243,"labs":0.0,"delay":7.0,"ltrend":-2.0,"quiz":2.9533,"zero23":1,"w6":1.54,"drop":1,"p":0.8827,"tau":0.0363,"tw3":0.0664,"tw6":0.0367},{"id":"ALU-0447","mod":"hibrido","code":1,"arch":"engaged","live":0.7623,"async":0.6507,"comb":0.7623,"labs":1.0,"delay":0.3333,"ltrend":1.0,"quiz":8.0767,"zero23":0,"w6":8.16,"drop":0,"p":0.1176,"tau":0.0744,"tw3":0.0248,"tw6":0.0064},{"id":"ALU-0448","mod":"presencial","code":1,"arch":"engaged","live":0.8347,"async":0.727,"comb":0.879,"labs":1.0,"delay":0.1433,"ltrend":2.0,"quiz":7.5967,"zero23":0,"w6":9.55,"drop":0,"p":0.0655,"tau":0.0373,"tw3":0.0178,"tw6":0.0193},{"id":"ALU-0449","mod":"presencial","code":0,"arch":"engaged","live":0.8613,"async":0.7617,"comb":0.865,"labs":1.0,"delay":0.1667,"ltrend":5.0,"quiz":7.3633,"zero23":0,"w6":8.71,"drop":0,"p":0.0942,"tau":0.0545,"tw3":0.0343,"tw6":0.014},{"id":"ALU-0450","mod":"hibrido","code":1,"arch":"engaged","live":0.7467,"async":0.7447,"comb":0.7823,"labs":1.0,"delay":0.38,"ltrend":-1.0,"quiz":8.25,"zero23":0,"w6":7.99,"drop":0,"p":0.1351,"tau":0.0597,"tw3":0.0101,"tw6":0.017},{"id":"ALU-0451","mod":"presencial","code":1,"arch":"already_withdrawn_high_risk","live":0.2123,"async":0.1983,"comb":0.222,"labs":0.3333,"delay":5.4433,"ltrend":-3.0,"quiz":2.3967,"zero23":1,"w6":1.4,"drop":1,"p":0.8682,"tau":0.0,"tw3":0.064,"tw6":0.0229},{"id":"ALU-0452","mod":"hibrido","code":0,"arch":"persuadable_mid_risk","live":0.4153,"async":0.4777,"comb":0.4777,"labs":0.6667,"delay":4.1367,"ltrend":0.0,"quiz":5.2767,"zero23":0,"w6":2.83,"drop":1,"p":0.8625,"tau":0.7265,"tw3":0.676,"tw6":0.196},{"id":"ALU-0453","mod":"online_vespertino","code":1,"arch":"already_withdrawn_high_risk","live":0.229,"async":0.149,"comb":0.2357,"labs":0.0,"delay":7.0,"ltrend":-3.0,"quiz":3.48,"zero23":1,"w6":1.9,"drop":1,"p":0.8435,"tau":0.004,"tw3":0.1237,"tw6":0.0497},{"id":"ALU-0454","mod":"hibrido","code":0,"arch":"engaged","live":0.7667,"async":0.769,"comb":0.7837,"labs":1.0,"delay":0.8867,"ltrend":-2.0,"quiz":7.8833,"zero23":0,"w6":6.8,"drop":0,"p":0.0605,"tau":0.0617,"tw3":0.0311,"tw6":0.0007},{"id":"ALU-0455","mod":"online_vespertino","code":0,"arch":"already_withdrawn_high_risk","live":0.255,"async":0.1257,"comb":0.255,"labs":0.0,"delay":7.0,"ltrend":-2.0,"quiz":3.0633,"zero23":1,"w6":3.58,"drop":1,"p":0.8766,"tau":0.0223,"tw3":0.0911,"tw6":0.0493},{"id":"ALU-0456","mod":"hibrido","code":1,"arch":"engaged","live":0.765,"async":0.7073,"comb":0.811,"labs":1.0,"delay":0.28,"ltrend":-5.0,"quiz":7.6367,"zero23":0,"w6":8.67,"drop":0,"p":0.0436,"tau":0.0124,"tw3":0.0341,"tw6":0.0188},{"id":"ALU-0457","mod":"online_vespertino","code":0,"arch":"async_working_adult_trap","live":0.323,"async":0.9617,"comb":0.9617,"labs":1.0,"delay":0.3067,"ltrend":-1.0,"quiz":8.0933,"zero23":0,"w6":7.71,"drop":0,"p":0.063,"tau":0.0122,"tw3":0.0388,"tw6":0.0046},{"id":"ALU-0458","mod":"presencial","code":1,"arch":"engaged","live":0.9097,"async":0.7013,"comb":0.9097,"labs":0.6667,"delay":1.99,"ltrend":0.0,"quiz":8.11,"zero23":0,"w6":10.0,"drop":0,"p":0.1552,"tau":0.0596,"tw3":0.0076,"tw6":0.0136},{"id":"ALU-0459","mod":"presencial","code":1,"arch":"persuadable_mid_risk","live":0.5417,"async":0.3653,"comb":0.5417,"labs":0.3333,"delay":4.8033,"ltrend":2.0,"quiz":6.0367,"zero23":0,"w6":3.19,"drop":1,"p":0.8292,"tau":0.7025,"tw3":0.5531,"tw6":0.1417},{"id":"ALU-0460","mod":"hibrido","code":0,"arch":"engaged","live":0.8117,"async":0.7327,"comb":0.8117,"labs":1.0,"delay":1.0667,"ltrend":0.0,"quiz":6.97,"zero23":0,"w6":9.15,"drop":0,"p":0.1953,"tau":0.1048,"tw3":0.038,"tw6":0.0158},{"id":"ALU-0461","mod":"presencial","code":0,"arch":"engaged","live":0.846,"async":0.7407,"comb":0.8477,"labs":1.0,"delay":0.45,"ltrend":0.0,"quiz":7.6467,"zero23":0,"w6":7.05,"drop":0,"p":0.0827,"tau":0.0462,"tw3":0.0078,"tw6":0.0029},{"id":"ALU-0462","mod":"presencial","code":1,"arch":"engaged","live":0.8697,"async":0.7797,"comb":0.894,"labs":1.0,"delay":0.7467,"ltrend":-1.0,"quiz":8.4,"zero23":0,"w6":7.37,"drop":0,"p":0.0732,"tau":0.031,"tw3":0.0121,"tw6":0.01},{"id":"ALU-0463","mod":"presencial","code":0,"arch":"engaged","live":0.876,"async":0.7237,"comb":0.876,"labs":1.0,"delay":0.4867,"ltrend":-3.0,"quiz":7.4733,"zero23":0,"w6":7.31,"drop":0,"p":0.0485,"tau":0.02,"tw3":0.0024,"tw6":0.0058},{"id":"ALU-0464","mod":"hibrido","code":0,"arch":"already_withdrawn_high_risk","live":0.1617,"async":0.079,"comb":0.2103,"labs":0.3333,"delay":6.0967,"ltrend":-3.0,"quiz":2.2833,"zero23":1,"w6":1.15,"drop":1,"p":0.9177,"tau":0.0024,"tw3":0.0846,"tw6":0.0338},{"id":"ALU-0465","mod":"presencial","code":1,"arch":"persuadable_mid_risk","live":0.56,"async":0.51,"comb":0.584,"labs":0.6667,"delay":3.7067,"ltrend":-4.0,"quiz":6.7167,"zero23":0,"w6":3.88,"drop":1,"p":0.6456,"tau":0.4908,"tw3":0.5956,"tw6":0.2117},{"id":"ALU-0466","mod":"online_vespertino","code":1,"arch":"async_working_adult_trap","live":0.3797,"async":0.8957,"comb":0.8957,"labs":0.6667,"delay":1.99,"ltrend":0.0,"quiz":8.55,"zero23":0,"w6":9.05,"drop":0,"p":0.0903,"tau":0.0517,"tw3":0.0425,"tw6":0.0233},{"id":"ALU-0467","mod":"hibrido","code":1,"arch":"persuadable_mid_risk","live":0.5447,"async":0.3463,"comb":0.5447,"labs":0.6667,"delay":2.8067,"ltrend":1.0,"quiz":6.3633,"zero23":0,"w6":4.9,"drop":1,"p":0.7192,"tau":0.5422,"tw3":0.5053,"tw6":0.1725},{"id":"ALU-0468","mod":"hibrido","code":1,"arch":"engaged","live":0.7597,"async":0.6233,"comb":0.7597,"labs":1.0,"delay":0.0933,"ltrend":-1.0,"quiz":8.2033,"zero23":0,"w6":9.56,"drop":0,"p":0.0781,"tau":0.051,"tw3":0.0212,"tw6":0.0188},{"id":"ALU-0469","mod":"presencial","code":1,"arch":"engaged","live":0.8627,"async":0.7633,"comb":0.8627,"labs":0.6667,"delay":1.8433,"ltrend":0.0,"quiz":8.1133,"zero23":0,"w6":8.67,"drop":0,"p":0.0551,"tau":0.0547,"tw3":0.027,"tw6":0.0096},{"id":"ALU-0470","mod":"presencial","code":1,"arch":"engaged","live":0.8303,"async":0.7667,"comb":0.8303,"labs":1.0,"delay":0.29,"ltrend":2.0,"quiz":8.3133,"zero23":0,"w6":8.48,"drop":0,"p":0.0517,"tau":0.0431,"tw3":0.0169,"tw6":0.0002},{"id":"ALU-0471","mod":"online_vespertino","code":0,"arch":"engaged","live":0.7053,"async":0.7157,"comb":0.7623,"labs":0.6667,"delay":1.8167,"ltrend":0.0,"quiz":7.81,"zero23":0,"w6":5.97,"drop":0,"p":0.2409,"tau":0.1312,"tw3":0.0006,"tw6":0.0138},{"id":"ALU-0472","mod":"online_vespertino","code":0,"arch":"async_working_adult_trap","live":0.2827,"async":0.868,"comb":0.868,"labs":0.6667,"delay":1.97,"ltrend":0.0,"quiz":7.9333,"zero23":0,"w6":6.97,"drop":0,"p":0.1079,"tau":0.0687,"tw3":0.0259,"tw6":0.0175},{"id":"ALU-0473","mod":"presencial","code":0,"arch":"persuadable_mid_risk","live":0.515,"async":0.4413,"comb":0.558,"labs":1.0,"delay":1.86,"ltrend":1.0,"quiz":6.5467,"zero23":0,"w6":4.35,"drop":1,"p":0.4523,"tau":0.432,"tw3":0.5801,"tw6":0.1538},{"id":"ALU-0474","mod":"online_vespertino","code":0,"arch":"engaged","live":0.649,"async":0.711,"comb":0.7313,"labs":1.0,"delay":0.2,"ltrend":3.0,"quiz":7.6,"zero23":0,"w6":7.59,"drop":0,"p":0.1546,"tau":0.1021,"tw3":0.0363,"tw6":0.0167},{"id":"ALU-0475","mod":"online_vespertino","code":1,"arch":"async_working_adult_trap","live":0.3287,"async":0.9403,"comb":0.9403,"labs":1.0,"delay":0.5233,"ltrend":-1.0,"quiz":9.1967,"zero23":0,"w6":9.5,"drop":0,"p":0.0284,"tau":0.012,"tw3":0.014,"tw6":0.0063},{"id":"ALU-0476","mod":"presencial","code":1,"arch":"already_withdrawn_high_risk","live":0.2567,"async":0.1853,"comb":0.2857,"labs":0.3333,"delay":6.44,"ltrend":-4.0,"quiz":4.7133,"zero23":1,"w6":2.72,"drop":1,"p":0.8389,"tau":0.0,"tw3":0.11,"tw6":0.0358},{"id":"ALU-0477","mod":"online_vespertino","code":1,"arch":"persuadable_mid_risk","live":0.387,"async":0.482,"comb":0.5127,"labs":0.6667,"delay":3.14,"ltrend":3.0,"quiz":6.7067,"zero23":0,"w6":4.46,"drop":0,"p":0.7294,"tau":0.6084,"tw3":0.5544,"tw6":0.1768},{"id":"ALU-0478","mod":"hibrido","code":1,"arch":"engaged","live":0.7627,"async":0.7377,"comb":0.806,"labs":0.6667,"delay":2.03,"ltrend":3.0,"quiz":8.04,"zero23":0,"w6":9.02,"drop":0,"p":0.1248,"tau":0.1071,"tw3":0.0387,"tw6":0.0032},{"id":"ALU-0479","mod":"hibrido","code":0,"arch":"engaged","live":0.766,"async":0.726,"comb":0.795,"labs":1.0,"delay":0.37,"ltrend":1.0,"quiz":6.3967,"zero23":0,"w6":8.74,"drop":0,"p":0.167,"tau":0.0935,"tw3":0.0018,"tw6":0.0159},{"id":"ALU-0480","mod":"presencial","code":0,"arch":"engaged","live":0.896,"async":0.721,"comb":0.896,"labs":1.0,"delay":0.4267,"ltrend":1.0,"quiz":7.8733,"zero23":0,"w6":7.61,"drop":0,"p":0.0761,"tau":0.0356,"tw3":0.0036,"tw6":0.0155}]}</script>
+<script>
+(() => {
+  const DATA = JSON.parse(document.getElementById("payload").textContent);
+  const students = DATA.students;
+  let policy = "uplift_aware_hitl_triage";
+  let budget = DATA.summary.default_budget;
+  const overrides = {}; // student_id -> "tutoria" | "admin" | "estandar"
+
+  const modLabel = { presencial: "Presencial", hibrido: "Híbrido", online_vespertino: "Online vespertino" };
+
+  function computeAutoFlags() {
+    const flags = new Set();
+    let adminSet = new Set();
+    if (policy === "naive_attendance_rule") {
+      students.filter(s => s.live < 0.65).sort((a,b) => a.live - b.live).slice(0, budget).forEach(s => flags.add(s.id));
+    } else if (policy === "highest_risk_ml") {
+      [...students].sort((a,b) => b.p - a.p).slice(0, budget).forEach(s => flags.add(s.id));
+    } else {
+      students.forEach(s => { if (s.zero23 === 1) adminSet.add(s.id); });
+      students.filter(s => s.zero23 === 0).sort((a,b) => b.tau - a.tau).slice(0, budget).forEach(s => flags.add(s.id));
+    }
+    return { flags, adminSet };
+  }
+
+  function getAction(s, auto) {
+    if (overrides[s.id]) return overrides[s.id];
+    if (auto.flags.has(s.id)) return "tutoria";
+    if (auto.adminSet.has(s.id)) return "admin";
+    return "estandar";
+  }
+
+  function render() {
+    document.getElementById("budgetVal").textContent = budget;
+    document.getElementById("hoursVal").textContent = (budget * 25 / 60).toFixed(1).replace(".", ",");
+    const auto = computeAutoFlags();
+    const hitl = policy === "uplift_aware_hitl_triage" || Object.keys(overrides).length > 0;
+
+    let tutored = [], adminCount = 0;
+    students.forEach(s => {
+      const act = getAction(s, auto);
+      if (act === "tutoria") tutored.push(s);
+      if (act === "admin") adminCount++;
+    });
+
+    const rescued = tutored.reduce((acc, s) => acc + (s.drop === 1 ? s.tw3 : 0), 0);
+    const unreach = tutored.filter(s => s.arch === "already_withdrawn_high_risk").length;
+    const trapTotal = students.filter(s => s.arch === "async_working_adult_trap").length;
+    const trapFp = tutored.filter(s => s.arch === "async_working_adult_trap" && s.drop === 0).length;
+    const netEur = rescued * DATA.summary.tuition_eur - tutored.length * DATA.summary.slot_cost_eur;
+
+    const mods = ["presencial", "hibrido", "online_vespertino"];
+    const modStats = mods.map(m => {
+      const sub = students.filter(s => s.mod === m);
+      const neg = sub.filter(s => s.drop === 0);
+      const fp = neg.filter(s => getAction(s, auto) === "tutoria").length;
+      const fpr = neg.length ? fp / neg.length : 0;
+      return { m, fp, neg: neg.length, fpr };
+    });
+    const fprs = modStats.map(x => x.fpr);
+    const gap = Math.max(...fprs) - Math.min(...fprs);
+    const gateStatus = (gap <= DATA.summary.max_fpr_gap && hitl) ? "PASS" : (hitl ? "REVIEW_REQUIRED" : "FAIL");
+
+    document.getElementById("kpiGrid").innerHTML = `
+      <div class="kpi"><div class="lbl">Plazas usadas</div><div class="val">${tutored.length} / ${budget}</div><div class="sub">${adminCount} check-ins admin (3 min)</div></div>
+      <div class="kpi"><div class="lbl">Rescates esperados</div><div class="val" style="color:var(--green)">${rescued.toFixed(2)}</div><div class="sub">Efecto simulado Semana 3</div></div>
+      <div class="kpi"><div class="lbl">Plazas en irrecuperables</div><div class="val" style="color:${unreach>0?'var(--amber)':'var(--green)'}">${unreach}</div><div class="sub">Ya desconectados en S2–S3</div></div>
+      <div class="kpi"><div class="lbl">FP trabajadores asíncronos</div><div class="val" style="color:${trapFp>0?'var(--red)':'var(--green)'}">${trapFp} / ${trapTotal}</div><div class="sub">Baja asistencia, alto asíncrono</div></div>
+      <div class="kpi"><div class="lbl">Valor neto ilustrativo</div><div class="val">€${Math.round(netEur).toLocaleString("es-ES")}</div><div class="sub">€1.800/rescate − €35/plaza</div></div>
+    `;
+
+    const badge = document.getElementById("gateBadge");
+    badge.className = "badge " + (gateStatus === "PASS" ? "pass" : (gateStatus === "REVIEW_REQUIRED" ? "rev" : "fail"));
+    badge.textContent = `${gateStatus} · ΔFPR = ${(gap*100).toFixed(1)} pp · HITL = ${hitl ? "SÍ" : "NO"}`;
+    document.getElementById("asyncTrapFp").textContent = `${trapFp}/${trapTotal}`;
+
+    document.getElementById("modBars").innerHTML = modStats.map(st => {
+      const pct = st.fpr * 100;
+      const col = pct >= 20 ? "var(--red)" : (pct >= 12 ? "var(--amber)" : "var(--green)");
+      return `<div class="bar-row">
+        <div style="display:flex;justify-content:space-between;font-size:0.86rem;"><strong>${modLabel[st.m]}</strong><span>${pct.toFixed(1)} % (${st.fp}/${st.neg})</span></div>
+        <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, pct * 2.5)}%;background:${col};"></div></div>
+        <div style="font-size:0.75rem;color:var(--muted);">Tasa de falsos positivos sobre alumnado activo</div>
+      </div>`;
+    }).join("");
+
+    const notes = {
+      naive_attendance_rule: "La regla de asistencia en directo (<65 %) penaliza severamente al alumnado trabajador online vespertino y además desperdicia plazas en estudiantes ya desconectados.",
+      highest_risk_ml: "El modelo ML mejora la detección temprana, pero al ordenar solo por riesgo gasta las primeras plazas en alumnos con actividad cero en S2–S3 (baja recuperabilidad) y carece de HITL.",
+      uplift_aware_hitl_triage: "El triaje recuperable deriva los casos de desconexión total a un check-in administrativo de 3 min y reserva el tiempo docente para alumnado con alta probabilidad de rescate."
+    };
+    document.getElementById("policyNote").textContent = notes[policy];
+
+    const sorted = [...students].sort((a,b) => {
+      if (policy === "naive_attendance_rule") return a.live - b.live;
+      if (policy === "highest_risk_ml") return b.p - a.p;
+      return (a.zero23 - b.zero23) || (b.tau - a.tau);
+    });
+
+    document.getElementById("stuBody").innerHTML = sorted.map(s => {
+      const act = getAction(s, auto);
+      return `<tr class="${act==='tutoria'?'selected':''}">
+        <td><strong>${s.id}</strong></td>
+        <td>${modLabel[s.mod]}</td>
+        <td>${(s.live*100).toFixed(0)} %</td>
+        <td>${(s.async*100).toFixed(0)} %</td>
+        <td>${(s.labs*100).toFixed(0)} %</td>
+        <td>${s.quiz.toFixed(1)}</td>
+        <td>${s.zero23 ? '<span class="badge fail">SÍ</span>' : 'No'}</td>
+        <td>${(s.p*100).toFixed(0)} %</td>
+        <td><strong>${(s.tau*100).toFixed(0)} pp</strong></td>
+        <td>
+          <select data-id="${s.id}">
+            <option value="tutoria" ${act==='tutoria'?'selected':''}>Tutoría S3 (25 min)</option>
+            <option value="admin" ${act==='admin'?'selected':''}>Check-in admin (3 min)</option>
+            <option value="estandar" ${act==='estandar'?'selected':''}>Seguimiento estándar</option>
+          </select>
+        </td>
+      </tr>`;
+    }).join("");
+
+    document.querySelectorAll("#stuBody select").forEach(sel => {
+      sel.addEventListener("change", e => {
+        overrides[e.target.dataset.id] = e.target.value;
+        render();
+      });
+    });
+  }
+
+  document.querySelectorAll("#policyBtns button").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#policyBtns button").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      policy = btn.dataset.p;
+      Object.keys(overrides).forEach(k => delete overrides[k]);
+      render();
+    });
+  });
+  document.getElementById("budgetRange").addEventListener("input", e => {
+    budget = Number(e.target.value);
+    render();
+  });
+  document.getElementById("exportBtn").addEventListener("click", () => {
+    const auto = computeAutoFlags();
+    const lines = ["student_id,modality,live_attendance,async_engagement,p_drop_cal,tau_hat_w3,decision_hitl"];
+    students.forEach(s => lines.push([s.id, s.mod, s.live, s.async, s.p, s.tau, getAction(s, auto)].join(",")));
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `triaje_cohorte_${policy}_${budget}.csv`;
+    a.click();
+  });
+  render();
+})();
+</script>
+</body>
+</html>

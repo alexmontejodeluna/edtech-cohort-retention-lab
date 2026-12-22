@@ -1,0 +1,458 @@
+{
+  "seed": 2026,
+  "n_train": 240,
+  "n_calibration": 120,
+  "n_holdout": 120,
+  "holdout_dropouts": 40,
+  "budget_slots": 24,
+  "faculty_minutes_per_slot": 25,
+  "illustrative_tuition_eur": 1800.0,
+  "illustrative_slot_cost_eur": 35.0,
+  "cutoff_week": 3,
+  "platt_slope": 1.0235,
+  "platt_intercept": 0.172,
+  "model_metrics": [
+    {
+      "name": "Regla asistencia (<65 %)",
+      "roc_auc": 0.89,
+      "pr_auc": 0.798,
+      "brier_score": 0.1401,
+      "ece_5bin": 0.1799,
+      "w3_capture_top25": 0.425
+    },
+    {
+      "name": "IRLS L2 sin calibrar (S3)",
+      "roc_auc": 0.9675,
+      "pr_auc": 0.9327,
+      "brier_score": 0.0697,
+      "ece_5bin": 0.0896,
+      "w3_capture_top25": 0.575
+    },
+    {
+      "name": "IRLS L2 + Platt (S3)",
+      "roc_auc": 0.9675,
+      "pr_auc": 0.9327,
+      "brier_score": 0.0681,
+      "ece_5bin": 0.0758,
+      "w3_capture_top25": 0.575
+    }
+  ],
+  "policies": [
+    {
+      "policy": "reactive_w6_exam",
+      "label_es": "Reactivo (parcial S6 < 5,0)",
+      "budget_slots": 24,
+      "slots_used": 24,
+      "faculty_hours": 10.0,
+      "human_in_the_loop": true,
+      "admin_checkins": 0,
+      "early_w3_capture_rate": 0.0,
+      "tp_dropouts_flagged": 22,
+      "fp_engaged_flagged": 2,
+      "rescued_expected_students": 1.74,
+      "rescued_persuadables": 1.24,
+      "unreachable_withdrawn_slots": 15,
+      "false_alarm_slots": 2,
+      "retained_tuition_eur": 3138.12,
+      "faculty_cost_eur": 840.0,
+      "net_program_value_eur": 2298.12,
+      "modality_fpr_gap": 0.037,
+      "prior_coding_fpr_gap": 0.0513,
+      "annex_iii_fairness_pass": true,
+      "subgroup_rows": [
+        {
+          "group_by": "modality",
+          "group": "presencial",
+          "n": 43,
+          "n_pos": 16,
+          "n_neg": 27,
+          "flagged": 9,
+          "tp": 8,
+          "fp": 1,
+          "tpr": 0.5,
+          "fpr": 0.037
+        },
+        {
+          "group_by": "modality",
+          "group": "hibrido",
+          "n": 37,
+          "n_pos": 11,
+          "n_neg": 26,
+          "flagged": 9,
+          "tp": 9,
+          "fp": 0,
+          "tpr": 0.8182,
+          "fpr": 0.0
+        },
+        {
+          "group_by": "modality",
+          "group": "online_vespertino",
+          "n": 40,
+          "n_pos": 13,
+          "n_neg": 27,
+          "flagged": 6,
+          "tp": 5,
+          "fp": 1,
+          "tpr": 0.3846,
+          "fpr": 0.037
+        },
+        {
+          "group_by": "prior_coding",
+          "group": "sin_base",
+          "n": 57,
+          "n_pos": 18,
+          "n_neg": 39,
+          "flagged": 10,
+          "tp": 8,
+          "fp": 2,
+          "tpr": 0.4444,
+          "fpr": 0.0513
+        },
+        {
+          "group_by": "prior_coding",
+          "group": "con_base",
+          "n": 63,
+          "n_pos": 22,
+          "n_neg": 41,
+          "flagged": 14,
+          "tp": 14,
+          "fp": 0,
+          "tpr": 0.6364,
+          "fpr": 0.0
+        }
+      ]
+    },
+    {
+      "policy": "naive_attendance_rule",
+      "label_es": "Regla ciega (asistencia < 65 %)",
+      "budget_slots": 24,
+      "slots_used": 24,
+      "faculty_hours": 10.0,
+      "human_in_the_loop": false,
+      "admin_checkins": 0,
+      "early_w3_capture_rate": 0.425,
+      "tp_dropouts_flagged": 17,
+      "fp_engaged_flagged": 7,
+      "rescued_expected_students": 1.98,
+      "rescued_persuadables": 0.53,
+      "unreachable_withdrawn_slots": 16,
+      "false_alarm_slots": 7,
+      "retained_tuition_eur": 3568.68,
+      "faculty_cost_eur": 840.0,
+      "net_program_value_eur": 2728.68,
+      "modality_fpr_gap": 0.2593,
+      "prior_coding_fpr_gap": 0.0294,
+      "annex_iii_fairness_pass": false,
+      "subgroup_rows": [
+        {
+          "group_by": "modality",
+          "group": "presencial",
+          "n": 43,
+          "n_pos": 16,
+          "n_neg": 27,
+          "flagged": 7,
+          "tp": 7,
+          "fp": 0,
+          "tpr": 0.4375,
+          "fpr": 0.0
+        },
+        {
+          "group_by": "modality",
+          "group": "hibrido",
+          "n": 37,
+          "n_pos": 11,
+          "n_neg": 26,
+          "flagged": 5,
+          "tp": 5,
+          "fp": 0,
+          "tpr": 0.4545,
+          "fpr": 0.0
+        },
+        {
+          "group_by": "modality",
+          "group": "online_vespertino",
+          "n": 40,
+          "n_pos": 13,
+          "n_neg": 27,
+          "flagged": 12,
+          "tp": 5,
+          "fp": 7,
+          "tpr": 0.3846,
+          "fpr": 0.2593
+        },
+        {
+          "group_by": "prior_coding",
+          "group": "sin_base",
+          "n": 57,
+          "n_pos": 18,
+          "n_neg": 39,
+          "flagged": 9,
+          "tp": 5,
+          "fp": 4,
+          "tpr": 0.2778,
+          "fpr": 0.1026
+        },
+        {
+          "group_by": "prior_coding",
+          "group": "con_base",
+          "n": 63,
+          "n_pos": 22,
+          "n_neg": 41,
+          "flagged": 15,
+          "tp": 12,
+          "fp": 3,
+          "tpr": 0.5455,
+          "fpr": 0.0732
+        }
+      ]
+    },
+    {
+      "policy": "highest_risk_ml",
+      "label_es": "ML mayor riesgo (sin uplift)",
+      "budget_slots": 24,
+      "slots_used": 24,
+      "faculty_hours": 10.0,
+      "human_in_the_loop": false,
+      "admin_checkins": 0,
+      "early_w3_capture_rate": 0.575,
+      "tp_dropouts_flagged": 23,
+      "fp_engaged_flagged": 1,
+      "rescued_expected_students": 5.65,
+      "rescued_persuadables": 4.2,
+      "unreachable_withdrawn_slots": 16,
+      "false_alarm_slots": 1,
+      "retained_tuition_eur": 10169.1,
+      "faculty_cost_eur": 840.0,
+      "net_program_value_eur": 9329.1,
+      "modality_fpr_gap": 0.037,
+      "prior_coding_fpr_gap": 0.0244,
+      "annex_iii_fairness_pass": false,
+      "subgroup_rows": [
+        {
+          "group_by": "modality",
+          "group": "presencial",
+          "n": 43,
+          "n_pos": 16,
+          "n_neg": 27,
+          "flagged": 8,
+          "tp": 8,
+          "fp": 0,
+          "tpr": 0.5,
+          "fpr": 0.0
+        },
+        {
+          "group_by": "modality",
+          "group": "hibrido",
+          "n": 37,
+          "n_pos": 11,
+          "n_neg": 26,
+          "flagged": 8,
+          "tp": 8,
+          "fp": 0,
+          "tpr": 0.7273,
+          "fpr": 0.0
+        },
+        {
+          "group_by": "modality",
+          "group": "online_vespertino",
+          "n": 40,
+          "n_pos": 13,
+          "n_neg": 27,
+          "flagged": 8,
+          "tp": 7,
+          "fp": 1,
+          "tpr": 0.5385,
+          "fpr": 0.037
+        },
+        {
+          "group_by": "prior_coding",
+          "group": "sin_base",
+          "n": 57,
+          "n_pos": 18,
+          "n_neg": 39,
+          "flagged": 9,
+          "tp": 9,
+          "fp": 0,
+          "tpr": 0.5,
+          "fpr": 0.0
+        },
+        {
+          "group_by": "prior_coding",
+          "group": "con_base",
+          "n": 63,
+          "n_pos": 22,
+          "n_neg": 41,
+          "flagged": 15,
+          "tp": 14,
+          "fp": 1,
+          "tpr": 0.6364,
+          "fpr": 0.0244
+        }
+      ]
+    },
+    {
+      "policy": "uplift_aware_hitl_triage",
+      "label_es": "Triaje recuperable + HITL (S3)",
+      "budget_slots": 24,
+      "slots_used": 24,
+      "faculty_hours": 10.0,
+      "human_in_the_loop": true,
+      "admin_checkins": 16,
+      "early_w3_capture_rate": 0.425,
+      "tp_dropouts_flagged": 17,
+      "fp_engaged_flagged": 7,
+      "rescued_expected_students": 10.01,
+      "rescued_persuadables": 10.01,
+      "unreachable_withdrawn_slots": 0,
+      "false_alarm_slots": 7,
+      "retained_tuition_eur": 18024.48,
+      "faculty_cost_eur": 840.0,
+      "net_program_value_eur": 17184.48,
+      "modality_fpr_gap": 0.1097,
+      "prior_coding_fpr_gap": 0.0206,
+      "annex_iii_fairness_pass": false,
+      "subgroup_rows": [
+        {
+          "group_by": "modality",
+          "group": "presencial",
+          "n": 43,
+          "n_pos": 16,
+          "n_neg": 27,
+          "flagged": 7,
+          "tp": 5,
+          "fp": 2,
+          "tpr": 0.3125,
+          "fpr": 0.0741
+        },
+        {
+          "group_by": "modality",
+          "group": "hibrido",
+          "n": 37,
+          "n_pos": 11,
+          "n_neg": 26,
+          "flagged": 6,
+          "tp": 5,
+          "fp": 1,
+          "tpr": 0.4545,
+          "fpr": 0.0385
+        },
+        {
+          "group_by": "modality",
+          "group": "online_vespertino",
+          "n": 40,
+          "n_pos": 13,
+          "n_neg": 27,
+          "flagged": 11,
+          "tp": 7,
+          "fp": 4,
+          "tpr": 0.5385,
+          "fpr": 0.1481
+        },
+        {
+          "group_by": "prior_coding",
+          "group": "sin_base",
+          "n": 57,
+          "n_pos": 18,
+          "n_neg": 39,
+          "flagged": 11,
+          "tp": 8,
+          "fp": 3,
+          "tpr": 0.4444,
+          "fpr": 0.0769
+        },
+        {
+          "group_by": "prior_coding",
+          "group": "con_base",
+          "n": 63,
+          "n_pos": 22,
+          "n_neg": 41,
+          "flagged": 13,
+          "tp": 9,
+          "fp": 4,
+          "tpr": 0.4091,
+          "fpr": 0.0976
+        }
+      ]
+    }
+  ],
+  "budget_curve": [
+    {
+      "budget_slots": 0,
+      "reactive_w6_exam": 0.0,
+      "naive_attendance_rule": 0.0,
+      "highest_risk_ml": 0.0,
+      "uplift_aware_hitl_triage": 0.0
+    },
+    {
+      "budget_slots": 5,
+      "reactive_w6_exam": 0.16,
+      "naive_attendance_rule": 0.46,
+      "highest_risk_ml": 0.47,
+      "uplift_aware_hitl_triage": 2.46
+    },
+    {
+      "budget_slots": 10,
+      "reactive_w6_exam": 0.36,
+      "naive_attendance_rule": 0.83,
+      "highest_risk_ml": 1.37,
+      "uplift_aware_hitl_triage": 4.2
+    },
+    {
+      "budget_slots": 15,
+      "reactive_w6_exam": 0.92,
+      "naive_attendance_rule": 1.34,
+      "highest_risk_ml": 2.98,
+      "uplift_aware_hitl_triage": 4.79
+    },
+    {
+      "budget_slots": 20,
+      "reactive_w6_exam": 1.21,
+      "naive_attendance_rule": 1.45,
+      "highest_risk_ml": 3.91,
+      "uplift_aware_hitl_triage": 7.62
+    },
+    {
+      "budget_slots": 25,
+      "reactive_w6_exam": 1.79,
+      "naive_attendance_rule": 1.98,
+      "highest_risk_ml": 6.29,
+      "uplift_aware_hitl_triage": 10.62
+    },
+    {
+      "budget_slots": 30,
+      "reactive_w6_exam": 2.61,
+      "naive_attendance_rule": 3.72,
+      "highest_risk_ml": 7.33,
+      "uplift_aware_hitl_triage": 13.05
+    },
+    {
+      "budget_slots": 35,
+      "reactive_w6_exam": 3.56,
+      "naive_attendance_rule": 4.94,
+      "highest_risk_ml": 9.11,
+      "uplift_aware_hitl_triage": 13.74
+    },
+    {
+      "budget_slots": 40,
+      "reactive_w6_exam": 4.31,
+      "naive_attendance_rule": 7.39,
+      "highest_risk_ml": 12.11,
+      "uplift_aware_hitl_triage": 13.74
+    },
+    {
+      "budget_slots": 45,
+      "reactive_w6_exam": 4.68,
+      "naive_attendance_rule": 9.67,
+      "highest_risk_ml": 14.5,
+      "uplift_aware_hitl_triage": 13.74
+    },
+    {
+      "budget_slots": 50,
+      "reactive_w6_exam": 4.68,
+      "naive_attendance_rule": 11.34,
+      "highest_risk_ml": 15.16,
+      "uplift_aware_hitl_triage": 13.74
+    }
+  ],
+  "caveat_es": "Datos 100 % sintéticos (seed=2026) generados para docencia y validación de protocolos de coordinación académica. Los efectos contrafactuales de tutoría e importes económicos (1.800 EUR matrícula retenida / 35 EUR por tutoría de 25 min) son ilustrativos y deben recalibrarse con registros históricos reales anonimizados antes de producción."
+}
