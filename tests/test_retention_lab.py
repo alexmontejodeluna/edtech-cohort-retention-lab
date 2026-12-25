@@ -9,7 +9,9 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
 
+from retention_lab.charts import _slot_counts
 from retention_lab.cli import run_pipeline
 from retention_lab.features_sql import build_sqlite_db, extract_causal_features
 from retention_lab.model import MODEL_FEATURE_NAMES, train_and_score
@@ -139,3 +141,18 @@ def test_cli_run_and_audit_csv(tmp_path: Path) -> None:
     r_fail = subprocess.run([sys.executable, "-m", "retention_lab.cli", "audit", "--csv", str(fail_csv)], capture_output=True, text=True)
     assert r_fail.returncode == 2
     assert json.loads(r_fail.stdout)["status"] == "REVIEW_REQUIRED"
+
+
+def test_slot_counts_exclude_expected_effects() -> None:
+    students, events = generate_cohorts(seed=2026)
+    conn = build_sqlite_db(students, events)
+    features = extract_causal_features(conn, cutoff_week=3)
+    conn.close()
+    _, _, policies, _, _, _ = train_and_score(features, students, budget_slots=24)
+    for policy in policies:
+        assert sum(_slot_counts(policy)) == policy.slots_used == 24
+    attendance = next(p for p in policies if p.policy == "naive_attendance_rule")
+    assert _slot_counts(attendance) == (17, 7)
+    assert attendance.rescued_expected_students == 1.98
+    with pytest.raises(ValueError):
+        _slot_counts(attendance.model_copy(update={"slots_used": 23}))
