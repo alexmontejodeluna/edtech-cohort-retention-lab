@@ -10,7 +10,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-from .schemas import BenchmarkReport
+from .schemas import BenchmarkReport, PolicyOutcome
 
 PALETTE = {
     "reactive": "#94A3B8",
@@ -22,6 +22,14 @@ PALETTE = {
     "amber": "#D97706",
     "bg": "#F8FAFC",
 }
+
+
+def _slot_counts(policy: PolicyOutcome) -> tuple[int, int]:
+    """Cada plaza se asigna a una persona. El efecto esperado se calcula aparte."""
+    tp, fp = policy.tp_dropouts_flagged, policy.fp_engaged_flagged
+    if min(tp, fp) < 0 or tp + fp != policy.slots_used:
+        raise ValueError(f"{policy.policy}: el reparto no coincide con las plazas asignadas")
+    return tp, fp
 
 
 def render_overview_chart(report: BenchmarkReport, out_path: Path) -> None:
@@ -37,7 +45,7 @@ def render_overview_chart(report: BenchmarkReport, out_path: Path) -> None:
     fig, axes = plt.subplots(2, 2, figsize=(16, 10), dpi=150)
     fig.patch.set_facecolor("white")
     fig.suptitle(
-        "Alerta Temprana en Semana 3 y Triaje de Tutorías (100 % Datos Sintéticos, n = 120 Cohorte Live)",
+        f"¿A quién ofrecer una tutoría en la semana 3? · {report.n_holdout} casos sintéticos de evaluación",
         fontsize=17,
         fontweight="bold",
         color=PALETTE["slate"],
@@ -46,7 +54,7 @@ def render_overview_chart(report: BenchmarkReport, out_path: Path) -> None:
     fig.text(
         0.5,
         0.935,
-        f"SQL sin fuga temporal · Modelo NumPy calibrado (Platt) · Auditoría de sesgo Anexo III (Reglamento UE de IA) · Presupuesto = {report.budget_slots} tutorías ({report.budget_slots * report.faculty_minutes_per_slot / 60:.0f} h)",
+        f"Datos hasta la semana 3 · Calibración de Platt · Presupuesto de {report.budget_slots} tutorías ({report.budget_slots * report.faculty_minutes_per_slot / 60:.0f} h)",
         ha="center",
         fontsize=10.5,
         color=PALETTE["muted"],
@@ -67,7 +75,7 @@ def render_overview_chart(report: BenchmarkReport, out_path: Path) -> None:
             ax.text(
                 bar.get_x() + bar.get_width() / 2,
                 v + 0.02,
-                f"{v:.2f}",
+                f"{v:.3f}".replace(".", ","),
                 ha="center",
                 va="bottom",
                 fontsize=8.2,
@@ -98,12 +106,12 @@ def render_overview_chart(report: BenchmarkReport, out_path: Path) -> None:
         pol = pol_by_name[pname]
         row_map = {r.group: r.fpr for r in pol.subgroup_rows if r.group_by == "modality"}
         vals = [row_map[m] * 100.0 for m in modalities]
-        bars = ax.bar(mx + (i - 1) * w, vals, width=w, color=col, label=f"{lbl} (ΔFPR={pol.modality_fpr_gap*100:.1f} pp)", edgecolor="white", linewidth=0.7)
+        bars = ax.bar(mx + (i - 1) * w, vals, width=w, color=col, label=f"{lbl} (ΔFPR {pol.modality_fpr_gap*100:.1f} pp)".replace(".", ","), edgecolor="white", linewidth=0.7)
         for bar, v in zip(bars, vals):
             ax.text(
                 bar.get_x() + bar.get_width() / 2,
                 v + 0.9,
-                f"{v:.1f}%",
+                f"{v:.1f} %".replace(".", ","),
                 ha="center",
                 va="bottom",
                 fontsize=8.0,
@@ -113,7 +121,8 @@ def render_overview_chart(report: BenchmarkReport, out_path: Path) -> None:
     ax.text(
         0.98,
         0.95,
-        "Puerta Anexo III: ΔFPR ≤ 10 pp + HITL\n• Asistencia <65 %: 7/10 trabajadores\n  asíncronos marcados por error (FAIL)\n• Triaje S3: 0/10 falsos positivos asíncronos\n  (ΔFPR 11,0 pp → revisión humana)",
+        "Criterio del ejercicio\nRevisión humana y brecha de\nfalsos positivos ≤ 10 puntos\n"
+        f"Triaje con revisión: {pol_by_name['uplift_aware_hitl_triage'].modality_fpr_gap * 100:.1f} pp".replace(".", ","),
         transform=ax.transAxes,
         ha="right",
         va="top",
@@ -125,7 +134,7 @@ def render_overview_chart(report: BenchmarkReport, out_path: Path) -> None:
     ax.set_xticks(mx)
     ax.set_xticklabels(mod_labels, fontsize=10, fontweight="bold", color=PALETTE["slate"])
     ax.set_ylabel("Falsos positivos en alumnado activo (%)", fontsize=9.8, color=PALETTE["slate"])
-    ax.set_title("B. Auditoría de equidad Anexo III (Reglamento UE de IA)", fontsize=12.5, fontweight="bold", color=PALETTE["slate"], pad=10)
+    ax.set_title("B. Falsos positivos por modalidad de estudio", fontsize=12.5, fontweight="bold", color=PALETTE["slate"], pad=10)
     ax.grid(axis="y", linestyle="--", alpha=0.4)
     ax.legend(loc="upper left", frameon=True, facecolor="white", fontsize=8.0)
 
@@ -138,10 +147,9 @@ def render_overview_chart(report: BenchmarkReport, out_path: Path) -> None:
     ax.plot(budgets, [pt.highest_risk_ml for pt in report.budget_curve], marker="o", markersize=4.5, lw=2.2, color=PALETTE["ml_risk"], label="ML mayor riesgo")
     ax.plot(budgets, [pt.uplift_aware_hitl_triage for pt in report.budget_curve], marker="D", markersize=5.2, lw=2.8, color=PALETTE["uplift"], label="Triaje recuperable + HITL")
     ax.axvline(report.budget_slots, color=PALETTE["slate"], linestyle=":", linewidth=1.4)
-    b_op = next(pt for pt in report.budget_curve if pt.budget_slots == (report.budget_slots // 5) * 5)
     pol_up = pol_by_name["uplift_aware_hitl_triage"]
     ax.annotate(
-        f"{report.budget_slots} plazas:\n{pol_up.rescued_expected_students:.1f} rescates",
+        f"{report.budget_slots} plazas\n{pol_up.rescued_expected_students:.2f} evitados".replace(".", ","),
         xy=(report.budget_slots, pol_up.rescued_expected_students),
         xytext=(report.budget_slots + 3.5, pol_up.rescued_expected_students + 0.9),
         arrowprops={"arrowstyle": "->", "color": PALETTE["uplift"], "lw": 1.3},
@@ -151,46 +159,57 @@ def render_overview_chart(report: BenchmarkReport, out_path: Path) -> None:
         bbox={"boxstyle": "round,pad=0.3", "fc": "white", "ec": PALETTE["uplift"], "alpha": 0.95},
     )
     ax.set_xlabel("Plazas de tutoría docente (25 min / plaza)", fontsize=10, color=PALETTE["slate"])
-    ax.set_ylabel("Alumnado rescatado esperado (simulado)", fontsize=10, color=PALETTE["slate"])
-    ax.set_title("C. Curva de rescate por presupuesto de profesorado", fontsize=12.5, fontweight="bold", color=PALETTE["slate"], pad=10)
+    ax.set_ylabel("Abandonos evitados en la simulación", fontsize=10, color=PALETTE["slate"])
+    ax.set_title("C. Abandonos que se espera evitar con las tutorías", fontsize=12.5, fontweight="bold", color=PALETTE["slate"], pad=10)
     ax.set_xlim(-1, 52)
     ax.set_ylim(0, max(pt.uplift_aware_hitl_triage for pt in report.budget_curve) + 3.2)
     ax.grid(True, linestyle="--", alpha=0.4)
     ax.legend(loc="lower right", frameon=True, facecolor="white", fontsize=8.4)
 
-    # Panel D: En qué se gastan las 30 plazas docentes
+    # Panel D: las plazas son recuentos y los efectos esperados son estimaciones.
     ax = axes[1, 1]
     ax.set_facecolor(PALETTE["bg"])
     order = ["reactive_w6_exam", "naive_attendance_rule", "highest_risk_ml", "uplift_aware_hitl_triage"]
     plabels = ["Reactivo\nS6 < 5,0", "Asistencia\n< 65 %", "ML mayor\nriesgo", "Triaje\nrecuperable\n+ HITL"]
     px = np.arange(len(order))
 
-    rescued_arr = np.array([pol_by_name[k].rescued_expected_students for k in order])
-    unreach_arr = np.array([pol_by_name[k].unreachable_withdrawn_slots for k in order])
-    fp_arr = np.array([pol_by_name[k].false_alarm_slots for k in order])
-    used_arr = np.array([pol_by_name[k].slots_used for k in order])
-    other_arr = np.maximum(0.0, used_arr - rescued_arr - unreach_arr - fp_arr)
+    tp, fp = np.array([_slot_counts(pol_by_name[k]) for k in order]).T
+    used = tp + fp
+    ax.set_axisbelow(True)
+    for counts, base, color, label in (
+        (tp, np.zeros_like(tp), PALETTE["ml_risk"], "Abandono en el escenario sin intervención"),
+        (fp, tp, PALETTE["naive"], "Continuidad (falso positivo)"),
+    ):
+        bars = ax.bar(px, counts, bottom=base, color=color, width=0.56, label=label)
+        for bar, count in zip(bars, counts):
+            if count:
+                ax.text(
+                    bar.get_x() + bar.get_width() / 2, bar.get_y() + count / 2, str(count),
+                    ha="center", va="center", fontsize=8.2, fontweight="bold", color="white",
+                )
 
-    ax.bar(px, rescued_arr, color=PALETTE["uplift"], width=0.58, label="Rescatables recuperados (esperado)", edgecolor="white")
-    ax.bar(px, other_arr, bottom=rescued_arr, color="#93C5FD", width=0.58, label="Riesgo detectado sin rescate", edgecolor="white")
-    ax.bar(px, unreach_arr, bottom=rescued_arr + other_arr, color=PALETTE["amber"], width=0.58, label="Ya desconectados (derivar admin)", edgecolor="white")
-    ax.bar(px, fp_arr, bottom=rescued_arr + other_arr + unreach_arr, color=PALETTE["naive"], width=0.58, label="Falsas alarmas (alumnado activo)", edgecolor="white")
+    for i, key in enumerate(order):
+        expected = pol_by_name[key].rescued_expected_students
+        ax.text(
+            i, used[i] + 0.6, f"{expected:.2f} evitados".replace(".", ","),
+            ha="center", va="bottom", fontsize=9, fontweight="bold", color=PALETTE["slate"],
+        )
 
-    for i, (r, u, f, used) in enumerate(zip(rescued_arr, unreach_arr, fp_arr, used_arr)):
-        ax.text(i, used + 0.8, f"{r:.1f} resc.\n({used} pl.)", ha="center", va="bottom", fontsize=8.4, fontweight="bold", color=PALETTE["slate"])
-
-    ax.set_ylim(0, max(used_arr) + 7.5)
+    ax.set_ylim(0, max(used) * 1.24 + 1)
     ax.set_xticks(px)
     ax.set_xticklabels(plabels, fontsize=9.5, fontweight="bold", color=PALETTE["slate"])
-    ax.set_ylabel("Asignación de plazas de tutoría", fontsize=10, color=PALETTE["slate"])
-    ax.set_title(f"D. Destino real del presupuesto docente ({report.budget_slots} plazas)", fontsize=12.5, fontweight="bold", color=PALETTE["slate"], pad=10)
+    ax.set_ylabel("Plazas asignadas", fontsize=10, color=PALETTE["slate"])
+    ax.set_title(
+        "D. Reparto de plazas y estimación de abandonos evitados",
+        fontsize=12.5, fontweight="bold", color=PALETTE["slate"], pad=10,
+    )
     ax.grid(axis="y", linestyle="--", alpha=0.4)
-    ax.legend(loc="upper center", ncol=2, frameon=True, facecolor="white", fontsize=7.9, bbox_to_anchor=(0.5, 1.0))
+    ax.legend(loc="upper center", ncol=2, frameon=True, facecolor="white", fontsize=7.9)
 
     fig.text(
         0.5,
         0.015,
-        "Aviso metodológico: cohortes y efectos de tutoría 100 % sintéticos (seed=2026) con fines docentes y de auditoría. Ningún dato real de alumnado. MIT · Alejandro Montejo de Luna.",
+        "Datos y efectos simulados. Las barras del panel D cuentan plazas. Las cifras superiores estiman el efecto de la tutoría. MIT · Alejandro Montejo de Luna.",
         ha="center",
         fontsize=8.8,
         color=PALETTE["muted"],
